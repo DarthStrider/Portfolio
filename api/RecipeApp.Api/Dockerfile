@@ -24,6 +24,9 @@ COPY --from=build /app/publish .
 
 EXPOSE 8080
 
+# Folder for uploaded photos, owned by the app user so the app can write to it
+RUN mkdir -p /app/photos && chown $APP_UID /app/photos
+
 # Run as the built-in non-root user
 USER $APP_UID
 

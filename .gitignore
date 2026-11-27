@@ -434,3 +434,7 @@ dist/
 # Secrets
 .env
 !.env.example
+
+
+# Uploaded recipe photos (local runs)
+api/RecipeApp.Api/photos/

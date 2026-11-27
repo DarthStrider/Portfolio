@@ -22,7 +22,7 @@ builder.Services.AddDbContext<AppDbContext>(
 builder.Services.AddHealthChecks().AddDbContextCheck<AppDbContext>();
 builder.Services.AddScoped<IRecipeService, RecipeService>();
 builder.Services.AddScoped<ICategoryService, CategoryService>();
-
+builder.Services.AddSingleton<IPhotoStorage, LocalPhotoStorage>();
 // Allow the React dev server to call the API
 const string FrontendCors = "Frontend";
 

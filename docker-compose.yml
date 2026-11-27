@@ -20,11 +20,14 @@ services:
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       ConnectionStrings__Default: "Host=db;Port=5432;Database=${POSTGRES_DB};Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD}"
+      Photos__Path: /app/photos
     ports:
       - "8080:8080"
+    volumes:
+      - photos:/app/photos
     depends_on:
       db:
         condition: service_healthy
-
 volumes:
   db-data:
+  photos:
