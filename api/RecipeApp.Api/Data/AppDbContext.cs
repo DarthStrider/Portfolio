@@ -15,6 +15,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<Meal> Meals => Set<Meal>();
     public DbSet<Course> Courses => Set<Course>();
     public DbSet<IngredientDensity> IngredientDensities => Set<IngredientDensity>();
+    public DbSet<RecipePhoto> RecipePhotos => Set<RecipePhoto>();
 
     //Rules EF can't guess
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -30,6 +31,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             recipe.Property(r => r.Description).HasMaxLength(1000);
             recipe.Property(r => r.SourceUrl).HasMaxLength(2048);
             recipe.Property(r => r.OvenTemperatureUnit).HasMaxLength(1);
+
             //One cuisine per recipe. Restrict: a cuisine can't be delete while recipes use it.
             recipe.HasOne(r => r.Cuisine)
             .WithMany(c => c.Recipes)
@@ -139,6 +141,19 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
 
             //a recipe can't have two of the same step number
             step.HasIndex(s => new { s.RecipeId, s.StepNumber }).IsUnique();
+        });
+
+        modelBuilder.Entity<RecipePhoto>(photo =>
+        {
+            photo.Property(photo => photo.FileName).HasMaxLength(50);
+
+            photo.HasOne(photo => photo.Recipe)
+            .WithMany(r => r.Photos)
+            .HasForeignKey(photo => photo.RecipeId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+            photo.HasIndex(p => p.FileName).IsUnique();
+            photo.HasIndex(p => new { p.RecipeId, p.Position });
         });
     }
 }

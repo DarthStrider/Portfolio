@@ -527,6 +527,42 @@ namespace RecipeApp.Api.Migrations
                     b.ToTable("recipe_ingredients", (string)null);
                 });
 
+            modelBuilder.Entity("RecipeApp.Api.Models.RecipePhoto", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("FileName")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("file_name");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("integer")
+                        .HasColumnName("position");
+
+                    b.Property<int>("RecipeId")
+                        .HasColumnType("integer")
+                        .HasColumnName("recipe_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_recipe_photos");
+
+                    b.HasIndex("FileName")
+                        .IsUnique()
+                        .HasDatabaseName("ix_recipe_photos_file_name");
+
+                    b.HasIndex("RecipeId", "Position")
+                        .HasDatabaseName("ix_recipe_photos_recipe_id_position");
+
+                    b.ToTable("recipe_photos", (string)null);
+                });
+
             modelBuilder.Entity("RecipeApp.Api.Models.RecipeStep", b =>
                 {
                     b.Property<int>("Id")
@@ -630,6 +666,18 @@ namespace RecipeApp.Api.Migrations
                     b.Navigation("Recipe");
                 });
 
+            modelBuilder.Entity("RecipeApp.Api.Models.RecipePhoto", b =>
+                {
+                    b.HasOne("RecipeApp.Api.Models.Recipe", "Recipe")
+                        .WithMany("Photos")
+                        .HasForeignKey("RecipeId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_recipe_photos_recipes_recipe_id");
+
+                    b.Navigation("Recipe");
+                });
+
             modelBuilder.Entity("RecipeApp.Api.Models.RecipeStep", b =>
                 {
                     b.HasOne("RecipeApp.Api.Models.Recipe", "Recipe")
@@ -689,6 +737,8 @@ namespace RecipeApp.Api.Migrations
             modelBuilder.Entity("RecipeApp.Api.Models.Recipe", b =>
                 {
                     b.Navigation("Ingredients");
+
+                    b.Navigation("Photos");
 
                     b.Navigation("Steps");
                 });
