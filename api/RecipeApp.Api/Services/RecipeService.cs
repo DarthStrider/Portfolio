@@ -60,6 +60,7 @@ public class RecipeService(AppDbContext db) : IRecipeService
             .Include(r => r.Cuisine)
             .Include(r => r.Meals)
             .Include(r => r.Courses)
+            .Include(r=> r.Photos)
             .AsSplitQuery()
             .FirstOrDefaultAsync(r => r.Id == id);           // 4. one recipe, or null
         if (recipe is null) return null;
@@ -170,7 +171,10 @@ public class RecipeService(AppDbContext db) : IRecipeService
         r.Cuisine != null ? r.Cuisine.Name : null,
         r.Meals.OrderBy(m => m.Id).Select(m => m.Name).ToList(),
         r.Courses.OrderBy(c => c.Id).Select(c => c.Name).ToList(),
-        r.IsFavourite);
+        r.IsFavourite, r.Photos
+            .OrderBy(p => p.Position)
+            .Select(p => PhotoUrls.Prefix + p.FileName)
+            .FirstOrDefault());
 
     private static Task<List<RecipeSummaryDto>> ToSummariesAsync(IQueryable<Recipe> query) =>
         query
@@ -206,8 +210,11 @@ public class RecipeService(AppDbContext db) : IRecipeService
         Cuisine: r.Cuisine is null ? null : new CategoryDto(r.Cuisine.Id, r.Cuisine.Name),
         Meals: r.Meals.OrderBy(m=>m.Id).Select(m=> new CategoryDto(m.Id, m.Name)).ToList(),
         Courses: r.Courses.OrderBy(c=>c.Id).Select(c => new CategoryDto(c.Id, c.Name)).ToList(),
-        IsFavourite: r.IsFavourite
-        );
+        IsFavourite: r.IsFavourite,
+        Photos: r.Photos
+            .OrderBy(p => p.Position)
+            .Select(p => new RecipePhotoDto(p.Id, PhotoUrls.Prefix + p.FileName))
+            .ToList());
 
     // Turns request lines into entities on the recipe.
     // Reuses existing Ingredient rows and numbers steps 1..n.

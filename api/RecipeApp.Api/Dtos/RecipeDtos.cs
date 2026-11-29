@@ -53,7 +53,8 @@ public record RecipeDto(
     CategoryDto? Cuisine,
     List<CategoryDto> Meals,
     List<CategoryDto> Courses,
-    bool IsFavourite);
+    bool IsFavourite,
+    List<RecipePhotoDto> Photos);
 
 //API sends back (GET list): light version for cards
 public record RecipeSummaryDto(
@@ -64,4 +65,5 @@ public record RecipeSummaryDto(
     string? Cuisine,
     List<string> Meals,
     List<string> Courses,
-    bool IsFavourite);
+    bool IsFavourite,
+    string? CoverPhotoUrl);
