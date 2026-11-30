@@ -7,7 +7,7 @@ using System.Linq.Expressions;
 
 namespace RecipeApp.Api.Services;
 
-public class RecipeService(AppDbContext db) : IRecipeService
+public class RecipeService(AppDbContext db, IPhotoStorage photoStorage) : IRecipeService
 {
     public async Task<List<RecipeSummaryDto>> GetAllAsync(RecipeFilter? filter = null)
     {
@@ -155,6 +155,55 @@ public class RecipeService(AppDbContext db) : IRecipeService
             .ExecuteUpdateAsync(s => s.SetProperty(r => r.IsFavourite, isFavourite));
 
         return updated > 0;
+    }
+
+    public async Task<int?> CountPhotosAsync(int recipeId)
+    {
+        bool exists = await db.Recipes.AnyAsync(r => r.Id == recipeId);
+
+        if (!exists) return null;
+
+        return await db.RecipePhotos.CountAsync(p => p.RecipeId ==  recipeId);
+    }
+
+    public async Task<List<RecipePhotoDto>> AddPhotosAsync(int recipeId, List<PhotoUpload> uploads)
+    {
+        int? lastPosition = await db.RecipePhotos
+            .Where(p => p.RecipeId == recipeId)
+            .MaxAsync(p => (int?)p.Position);
+        int nextPosition = (lastPosition ?? -1) + 1;
+
+        List<RecipePhoto> added = [];
+
+        try
+        {
+            foreach(PhotoUpload upload in uploads)
+            {
+                await using Stream content = upload.File.OpenReadStream();
+                string fileName = await photoStorage.SaveAsync(content, upload.Extension);
+
+                added.Add(new RecipePhoto
+                {
+                    RecipeId = recipeId,
+                    FileName = fileName,
+                    Position = nextPosition++
+                });
+            }
+            db.RecipePhotos.AddRange(added);
+            await db.SaveChangesAsync();
+        }
+        catch
+        {
+            foreach(RecipePhoto photo in added)
+            {
+                photoStorage.Delete(photo.FileName);
+            }
+            throw;
+        }
+
+        return added
+            .Select(p => new RecipePhotoDto(p.Id, PhotoUrls.Prefix + p.FileName))
+            .ToList();
     }
 
     //Helpers

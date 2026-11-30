@@ -1,4 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
+using Microsoft.AspNetCore.Mvc.ModelBinding.Binders;
 using RecipeApp.Api.Dtos;
 using RecipeApp.Api.Services;
 
@@ -8,6 +10,7 @@ namespace RecipeApp.Api.Controllers;
 [Route("api/recipes")]
 public class RecipesController(IRecipeService recipes, ICategoryService categories): ControllerBase
 {
+    private const long MaxUploadBytes = PhotoRules.MaxPhotosPerRecipe * PhotoRules.MaxPhotoBytes + 1024 * 1024;
 
     //HTTP Get for all the recipe summaries
     [HttpGet]
@@ -78,6 +81,73 @@ public class RecipesController(IRecipeService recipes, ICategoryService categori
     {
         bool found = await recipes.SetFavouriteAsync(id, false);
         return found? NoContent() : NotFound();
+    }
+
+
+    //HTTP Post: add one or more photos (multipart/form-data, field name "files")
+    [HttpPost("{id:int}/photos")]
+    [RequestSizeLimit(MaxUploadBytes)]
+    [RequestFormLimits(MultipartBodyLengthLimit = MaxUploadBytes)]
+    public async Task<ActionResult<List<RecipePhotoDto>>> AddPhotos(int id, [FromForm] List<IFormFile> files)
+    {
+        int? existingCount = await recipes.CountPhotosAsync(id);
+        if (existingCount is null) return NotFound();
+
+        if (files.Count == 0)
+        {
+            ModelState.AddModelError("files", "Choose at least one photo.");
+        }
+        else if (existingCount + files.Count > PhotoRules.MaxPhotosPerRecipe)
+        {
+            ModelState.AddModelError("files",
+                $"A recipe can have at most {PhotoRules.MaxPhotosPerRecipe} photos; this one already has {existingCount}.");
+        }
+
+        // Check every file, so the user sees all the problems at once
+        List<PhotoUpload> uploads = [];
+        foreach (IFormFile file in files)
+        {
+            string? extension = await CheckPhotoAsync(file);
+            if (extension is not null)
+            {
+                uploads.Add(new PhotoUpload(file, extension));
+            }
+        }
+
+        if (!ModelState.IsValid)
+        {
+            return ValidationProblem(ModelState);
+        }
+
+        List<RecipePhotoDto> added = await recipes.AddPhotosAsync(id, uploads);
+        return CreatedAtAction(nameof(GetById), new { id }, added);
+    }
+
+    private async Task<string?> CheckPhotoAsync(IFormFile file)
+    {
+        if(file.Length == 0)
+        {
+            ModelState.AddModelError("files", $"'{file.FileName}' is empty");
+            return null;
+        }
+
+        if(file.Length > PhotoRules.MaxPhotoBytes)
+        {
+            ModelState.AddModelError("files", $"'{file.FileName}' is larger than {PhotoRules.MaxPhotoBytes / 1024 / 1024} MB.");
+            return null;
+        }
+
+        byte[] header = new byte[PhotoRules.HeaderLength];
+        await using Stream stream = file.OpenReadStream();
+        int read = await stream.ReadAtLeastAsync(header, header.Length, throwOnEndOfStream: false);
+        string? extension = PhotoRules.DetectExtension(header.AsSpan(0, read));
+
+        if(extension is null)
+        {
+            ModelState.AddModelError("files", $"'{file.FileName}' isn't a JPEG, PNG or Webp image.");
+        }
+
+        return extension;
     }
 
     private bool HasDuplicateIngredients(List<RecipeIngredientLineRequest> ingredients)
