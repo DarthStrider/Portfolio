@@ -1,7 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using RecipeApp.Api.Data;
 using RecipeApp.Api.Dtos;
-using RecipeApp.Api.Migrations;
 using RecipeApp.Api.Models;
 using System.Linq.Expressions;
 
@@ -224,6 +223,11 @@ public class RecipeService(AppDbContext db, IPhotoStorage photoStorage) : IRecip
 
         RecipePhoto? photo = photos.FirstOrDefault(p => p.Id == photoId);
         if (photo is null) return false;
+
+        photos.Remove(photo);
+        db.RecipePhotos.Remove(photo);
+        Renumber(photos);
+        await db.SaveChangesAsync();
 
         photoStorage.Delete(photo.FileName);
         return true;
