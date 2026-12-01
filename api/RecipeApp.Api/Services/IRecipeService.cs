@@ -12,4 +12,5 @@ public interface IRecipeService
     Task<bool> SetFavouriteAsync(int id, bool isFavourite); //false = not found
     Task<int?> CountPhotosAsync(int recipeId);
     Task<List<RecipePhotoDto>> AddPhotosAsync(int recipeId, List<PhotoUpload> uploads);
+    Task<bool> DeletePhotoAsync(int recipeId, int photoId);
 }

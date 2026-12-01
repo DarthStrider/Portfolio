@@ -132,7 +132,9 @@ public class RecipeService(AppDbContext db, IPhotoStorage photoStorage) : IRecip
     public async Task<bool> DeleteAsync(int id)
     {
         // 1. Look up the recipe by its primary key
-        Recipe? recipe = await db.Recipes.FindAsync(id);
+        Recipe? recipe = await db.Recipes
+            .Include(r => r.Photos)
+            .FirstOrDefaultAsync(r => r.Id == id);
 
         // 2. Not found -> tell the controller (it returns 404)
         if (recipe is null)
@@ -141,8 +143,16 @@ public class RecipeService(AppDbContext db, IPhotoStorage photoStorage) : IRecip
         // 3. Mark it for deletion
         db.Recipes.Remove(recipe);
 
+        List<string> photoFiles = recipe.Photos.Select(p => p.FileName).ToList();
+
+
         // 4. Send the DELETE to the database
         await db.SaveChangesAsync();
+
+        foreach(string fileName in photoFiles)
+        {
+            photoStorage.Delete(fileName);
+        }
 
         // 5. Success -> controller returns 204 No Content
         return true;
@@ -204,6 +214,19 @@ public class RecipeService(AppDbContext db, IPhotoStorage photoStorage) : IRecip
         return added
             .Select(p => new RecipePhotoDto(p.Id, PhotoUrls.Prefix + p.FileName))
             .ToList();
+    }
+
+    public async Task<bool> DeletePhotoAsync(int recipeId, int photoId)
+    {
+        List<RecipePhoto> photos = await db.RecipePhotos
+            .Where(p => p.RecipeId == recipeId)
+            .OrderBy(p => p.Position).ToListAsync();
+
+        RecipePhoto? photo = photos.FirstOrDefault(p => p.Id == photoId);
+        if (photo is null) return false;
+
+        photoStorage.Delete(photo.FileName);
+        return true;
     }
 
     //Helpers
@@ -321,6 +344,14 @@ public class RecipeService(AppDbContext db, IPhotoStorage photoStorage) : IRecip
     // Trim a section name; treat empty/whitespace as "no section"
     private static string? CleanSection(string? section) =>
         string.IsNullOrWhiteSpace(section) ? null : section.Trim();
+
+    private static void Renumber(List<RecipePhoto> photos)
+    {
+        for (int i = 0; i < photos.Count; i++)
+        {
+            photos[i].Position = i;
+        }
+    }
 
     private async Task ApplyCategoriesAsync(Recipe recipe, int? cuisineId, List<int>? mealIds, List<int>? courseIds)
     {

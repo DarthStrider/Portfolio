@@ -123,6 +123,13 @@ public class RecipesController(IRecipeService recipes, ICategoryService categori
         return CreatedAtAction(nameof(GetById), new { id }, added);
     }
 
+    [HttpDelete("{id:int}/photos/{photoId:int}")]
+    public async Task<IActionResult> DeletePhoto(int id, int photoId)
+    {
+        bool deleted = await recipes.DeletePhotoAsync(id, photoId);
+        return deleted ? NoContent() : NotFound();
+    }
+
     private async Task<string?> CheckPhotoAsync(IFormFile file)
     {
         if(file.Length == 0)
